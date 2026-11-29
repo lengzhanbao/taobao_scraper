@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.2] - 2026-11-29
+
+### Changed
+
+- 控制台首屏集中显示运行状态、技术有效录制进度和五个 Edge 实例，下方汇总录制质量和数字人标记。
+- 点击通道可跳转并突出对应实例。窄屏支持横向浏览导航和表格，键盘可以聚焦滚动区域。
+- 更新中英文 README 的界面预览，提供控制台总览、实例与最近尝试、运行日志和手机布局的截图。
+
+### Fixed
+
+- 更新控制台测试的模拟进程和历史计数依赖，并让恢复测试模拟 FFprobe 的当前输入输出，恢复 GitHub Actions 的 Python 测试。
+
 ## [2.8.1] - 2026-11-26
 
 ### Fixed

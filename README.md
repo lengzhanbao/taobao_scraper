@@ -1,6 +1,6 @@
 # Taobao Live Scraper / 淘宝直播爬虫
 
-[![Release](https://img.shields.io/badge/release-v2.8.1-orange.svg)](https://github.com/lengzhanbao/taobao_scraper/releases)
+[![Release](https://img.shields.io/badge/release-v2.8.2-orange.svg)](https://github.com/lengzhanbao/taobao_scraper/releases/latest)
 [![Python Version](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![GitHub Stars](https://img.shields.io/github/stars/lengzhanbao/taobao_scraper.svg)](https://github.com/lengzhanbao/taobao_scraper/stargazers)
@@ -13,13 +13,13 @@
 
 ## 📖 简介
 
-当前控制台版本：**2.8.1**。在保留原有采集、归档与恢复能力的基础上，提供录制质量三分解（技术有效 / 目标时长达成 / 音视频事实）、商品事件与商品区间、响应归属等级、时间证据和采集尝试台账；2.8.1 进一步升级了本地控制台视觉与交互动效，并修复了 FIFO 调度、2.8 启动对账兼容、跨房商品归属、Windows 原子写盘与大样本面板轮询性能问题。
+**Taobao Live Scraper v2.8.2** 用于监控、录制和分析淘宝数字人直播。它记录视频、弹幕、商品事件与时间证据，并根据视频和最终 JSON 凭据统计技术有效段数、目标时长达成和归档情况。
 
-**Taobao Live Scraper** 是一个专业的淘宝直播数据采集工具，专注于数字人直播间的监控、录制和分析。
+[下载最新版本](https://github.com/lengzhanbao/taobao_scraper/releases/latest) · [版本变更](CHANGELOG.md)
 
 ### 核心功能
 
-**本地采集控制台（2.8.1）**：在本机网页管理最多 5 个 Edge 采集实例、直播网址清单、录制参数、进度、环境检查和运行日志。采用毛玻璃粘性顶栏、深色终端日志框、运行态呼吸脉冲与通道流动状态条等交互动效；支持参数 JSON 配置与运行快照；修改保存后下次启动生效。控制台仅监听本机回环地址；只有点击“启动采集”后才启动采集任务。详见 [控制台使用说明](docs/control-panel.md)。
+**本地采集控制台**将运行状态、有效录制进度和五个 Edge 实例集中在首屏。点击通道可跳转到对应实例，查看当前录制或暂停任务。在同一页面可管理直播网址、录制参数、环境检查、时间线和运行日志。控制台仅监听本机回环地址，点击“启动采集”后才启动任务。[控制台使用说明](docs/control-panel.md)
 
 ✅ **多实例并行录制** - 5个独立浏览器实例，同时监控不同直播间  
 ✅ **智能数字人检测** - 自动识别数字人主播直播间  
@@ -35,27 +35,43 @@
 - 💼 竞品直播策略分析
 - 🎓 学术研究数据采集
 
-### 🖥️ 本地控制台界面预览（v2.8.1）
+### 🖥️ 本地控制台界面预览（v2.8.2）
 
-![淘宝直播采集控制台 v2.8.1 首屏总览](docs/images/dashboard-overview.png)
+![淘宝直播采集控制台 v2.8.2 运行总览，显示有效录制进度和五个 Edge 实例](docs/images/dashboard-v2.8.2-overview.png)
+
+截图使用模拟采集数据。
 
 <details>
-<summary>点击展开更多界面截图（实例进度表 / 深色终端日志框）</summary>
+<summary>实例进度、运行日志和手机布局</summary>
 
 **实例与采集进度 · 最近采集尝试**
-![实例与采集进度](docs/images/dashboard-instances.png)
+
+![五个实例的运行状态和最近采集结果](docs/images/dashboard-v2.8.2-instances.png)
 
 **环境检查 · 运行时间线 · 深色日志终端**
-![运行日志与时间线](docs/images/dashboard-logs.png)
+
+![环境检查结果、运行事件时间线和日志](docs/images/dashboard-v2.8.2-logs.png)
+
+**手机布局**
+
+<img src="docs/images/dashboard-v2.8.2-mobile.png" alt="手机上的采集控制台运行总览" width="390">
 
 </details>
 
-### ✨ 2.8.1 稳定性与体验更新
+### ✨ 2.8.2 更新
+
+- 首屏集中展示五通道状态，录制质量与标记指标在下方汇总。窄屏可横向浏览导航和表格。
+- 修复控制台进程模拟、历史计数测试和 FFprobe 视频恢复测试，恢复 GitHub Actions 跨平台验证。
+
+<details>
+<summary>2.8.1 稳定性与体验更新</summary>
 
 - **调度与对账修复**：修复已录房间 `hot` 队列的 FIFO 排序被随机抽取抵消的问题；修复全部剩余房间均达失败上限时无限空转的问题；修复启动对账（`recovery.py`）与 2.8 质量凭据字段不兼容导致的误报，并消除对账时对同一视频的 3 次重复哈希计算。
 - **数据归属与解析加固**：修复无 `attribution_status` 的历史响应可能跨房间串号的问题；`itemExtData` 增加字符串 JSON 容错；归档目录命名与商品事件摘要按当前房间归属与过滤结果保持一致；`write_csv` 改为原子写入。
 - **Windows 长跑与面板性能**：`safe_io` 增加 Windows 瞬时文件占用重试与临时文件清理；`RetryState` 改为单一滚动 `.bak` 备份；`EvidenceCache` 升级为线程安全 LRU 并缓存归档摘要；减少 `/api/state` 单次轮询重复读盘，`/api/urls` POST 上限放宽至 128 KB。
 - **控制台视觉与动效升级**：毛玻璃粘性顶栏、深色仪器风侧栏与日志终端、运行态呼吸脉冲指示灯、通道流动状态条、进度条光泽过渡、微抬升卡片动效与采集结果彩色徽章（完整支持 `prefers-reduced-motion`），同时修复前端版本号语义判断。
+
+</details>
 
 ---
 
@@ -76,7 +92,7 @@
 
 控制台新增“最近采集尝试”表：可直接看到每个直播间是已录制、按规则跳过、网络失败、验证码超时还是录制/核验失败，并显示失败原因、重试次数、录制段和目标达成状态。网址清单表新增“质量”列，按房间显示目标达成与缺失音轨计数；这些数字仍与技术有效段、完整归档段分开。
 
-### 控制台 2.8.1：快速启动与计数说明
+### 控制台快速启动与计数说明
 
 **前置条件：** Python 3.9 或更高版本；安装 `requirements.txt` 中依赖（采集器需要 `DrissionPage`）；已安装 Edge、FFmpeg 和 FFprobe。控制台本身使用 Python 标准库提供本机网页服务，不依赖网页框架。首次打开后，在“录制设置”中配置数据目录及 Python、Edge、FFmpeg、FFprobe 路径，保存设置并通过“检查环境”后，再按需点击“启动采集”。
 
@@ -494,13 +510,17 @@ git push origin feature/your-feature-name
 
 ## 📖 Introduction (English)
 
-**Taobao Live Scraper (v2.8.1)** is a professional data collection tool for Taobao live streaming, focusing on monitoring, recording, and analyzing digital human live rooms.
+**Taobao Live Scraper v2.8.2** monitors, records, and analyzes digital human live streams on Taobao.
+
+[Download the latest release](https://github.com/lengzhanbao/taobao_scraper/releases/latest) · [Changelog](CHANGELOG.md)
 
 ### Key Features
 
-**Local collection panel (2.8.1):** Manage up to five Edge crawler instances, URL lists, recording settings, environment checks, recent collection attempts, timelines, and dark-terminal logs through a loopback-only web interface with smooth status animations and live channel indicators. Crawlers start only after an explicit click. See the [control panel guide](docs/control-panel.md) and [research data upgrade guide](docs/RESEARCH_DATA_UPGRADE.md).
+**Local collection panel.** See run status, verified recording progress, and five Edge instances in one view. Select a channel to jump to its controls. Manage URL lists, recording settings, environment checks, event timelines, and logs through the loopback web interface. [Control panel guide](docs/control-panel.md) · [Research data guide](docs/RESEARCH_DATA_UPGRADE.md)
 
-![Taobao Live Scraper v2.8.1 Dashboard Overview](docs/images/dashboard-overview.png)
+![Taobao Live Scraper v2.8.2 dashboard with verified progress and five Edge instances](docs/images/dashboard-v2.8.2-overview.png)
+
+The screenshots use sample data. [Instances and recent attempts](docs/images/dashboard-v2.8.2-instances.png) · [Timeline and logs](docs/images/dashboard-v2.8.2-logs.png) · [Mobile layout](docs/images/dashboard-v2.8.2-mobile.png)
 
 ✅ **Multi-Instance Parallel Recording** - 5 independent browser instances with FIFO cooldown scheduling for resumed rooms  
 ✅ **Smart Digital Human Detection** - Tri-state `isDigitalAnchorLive` tracking (`true` / `false` / `missing`) + title keyword rules  
@@ -518,7 +538,7 @@ git push origin feature/your-feature-name
 
 ---
 
-### Control Panel 2.8.1: Quick Start and Metrics
+### Control Panel Quick Start and Metrics
 
 **Prerequisites:** Python 3.9+, dependencies from `requirements.txt` (the crawler requires `DrissionPage`), Microsoft Edge, FFmpeg, and FFprobe. The panel web server uses Python's standard library and needs no web framework. On first launch, configure the data directory and Python, Edge, FFmpeg, and FFprobe paths in Recording Settings; save and pass Environment Check before explicitly starting collection.
 
