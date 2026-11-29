@@ -28,7 +28,7 @@ from src.control.settings import defaults, validate, build_environment, read_url
 from src.control.server import (Manager, handler_for, process_birth, verified_progress_counts,
                                 verified_progress_records, archived_segment_counts,
                                 archived_segment_records, compatible_existing_service)
-from src.utils.safe_io import atomic_json, verified_copy, PortLock, digest
+from src.utils.safe_io import _cleanup_temp, _replace_with_retry, atomic_json, verified_copy, PortLock, digest
 from src.utils.segment_evidence import recording_quality, video_validation, validation_matches
 from src.crawler.attempt_log import classify_scan_result
 from src.crawler.recording import record_segment
@@ -36,6 +36,14 @@ from src.crawler.runtime_control import apply_control_command, pause_requested, 
 from src.control.event_store import EventWriter, read_event_page
 from src.control.operation_store import OperationStore
 from src.parser import parse_data
+
+
+class RunningChild:
+    def __init__(self, pid=12345):
+        self.pid = pid
+
+    def poll(self):
+        return None
 
 
 class Checks(unittest.TestCase):
@@ -119,10 +127,8 @@ class Checks(unittest.TestCase):
         source.write_text("https://tbzb.taobao.com/live?liveId=123,已录制1/3\n", encoding="utf-8")
         before = source.read_bytes()
         manager = Manager(config, control=folder / "control")
-        class Child:
-            pid = 12345
         with patch.object(manager, "preflight", return_value={"ok": True}), \
-                patch("src.control.server.subprocess.Popen", return_value=Child()) as popen, \
+                patch("src.control.server.subprocess.Popen", return_value=RunningChild()) as popen, \
                 patch("src.control.server.process_birth", return_value="fake-birth"):
             run = manager.start()
             kwargs = popen.call_args.kwargs
@@ -429,10 +435,13 @@ class Checks(unittest.TestCase):
         tree = ast.parse((ROOT / "src" / "crawler" / "taobao_crawler.py").read_text(encoding="utf-8"))
         selected = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in {"read_urls", "mark_recorded"}]
         import re
-        namespace = {"os": os, "json": json, "time": time, "re": re, "URLS_FILE": str(path),
-                     "MAX_ROUND": 7, "MAX_ROUND_OVERRIDE": True, "atomic_json": atomic_json}
+        namespace = {"os": os, "json": json, "time": time, "re": re, "Path": Path, "uuid": uuid,
+                     "_replace_with_retry": _replace_with_retry, "_cleanup_temp": _cleanup_temp,
+                     "URLS_FILE": str(path), "MAX_ROUND": 7, "MAX_ROUND_OVERRIDE": True,
+                     "atomic_json": atomic_json}
         exec(compile(ast.Module(body=selected, type_ignores=[]), "synthetic_helpers", "exec"), namespace)
-        namespace["mark_recorded"]("123", 2, 7)
+        with patch.dict(os.environ, {"LIVE_PROGRESS_FILE": ""}):
+            namespace["mark_recorded"]("123", 2, 7)
         rows = namespace["read_urls"]()
         self.assertEqual(rows[0][2], 0)
         self.assertEqual(rows[1][2:], (2, 7))
@@ -445,10 +454,8 @@ class Checks(unittest.TestCase):
             (Path(config["study_root"]) / "_config" / f"urls_{index}.txt").write_text(
                 f"https://tbzb.taobao.com/live?liveId={index},已录制1/3\n", encoding="utf-8")
         manager = Manager(config, control=folder / "control")
-        class Child:
-            pid = 12345
         with patch.object(manager, "preflight", return_value={"ok": True}), \
-                patch("src.control.server.subprocess.Popen", return_value=Child()), \
+                patch("src.control.server.subprocess.Popen", return_value=RunningChild()), \
                 patch("src.control.server.process_birth", return_value="fake-birth"):
             run = manager.start()
             self.assertEqual(len(run["jobs"]), 2)
@@ -506,10 +513,8 @@ class Checks(unittest.TestCase):
         (Path(config["study_root"]) / "_config" / "urls_1.txt").write_text(
             "https://tbzb.taobao.com/live?liveId=123\n", encoding="utf-8")
         manager = Manager(config, control=folder / "control")
-        class Child:
-            pid = 12345
         with patch.object(manager, "preflight", return_value={"ok": True}), \
-                patch("src.control.server.subprocess.Popen", return_value=Child()), \
+                patch("src.control.server.subprocess.Popen", return_value=RunningChild()), \
                 patch("src.control.server.process_birth", return_value="fake-birth"):
             run = manager.start()
             job = run["jobs"][0]
@@ -646,10 +651,8 @@ class Checks(unittest.TestCase):
         (Path(config["study_root"]) / "_config" / "urls_1.txt").write_text(
             "https://tbzb.taobao.com/live?liveId=123\n", encoding="utf-8")
         manager = Manager(config, control=folder / "control")
-        class Child:
-            pid = 22345
         with patch.object(manager, "preflight", return_value={"ok": True}), \
-                patch("src.control.server.subprocess.Popen", return_value=Child()), \
+                patch("src.control.server.subprocess.Popen", return_value=RunningChild(22345)), \
                 patch("src.control.server.process_birth", return_value="fake-birth"):
             manager.start()
             pending = manager.set_paused(1, True, "worker-will-crash")
@@ -691,10 +694,8 @@ class Checks(unittest.TestCase):
         (Path(config["study_root"]) / "_config" / "urls_1.txt").write_text(
             "https://tbzb.taobao.com/live?liveId=123\n", encoding="utf-8")
         manager = Manager(config, control=folder / "manager_control")
-        class Child:
-            pid = 32345
         with patch.object(manager, "preflight", return_value={"ok": True}), \
-                patch("src.control.server.subprocess.Popen", return_value=Child()), \
+                patch("src.control.server.subprocess.Popen", return_value=RunningChild(32345)), \
                 patch("src.control.server.process_birth", return_value="fake-birth"):
             manager.start()
             request = manager.set_paused(1, True, "wrong-server-receipt")
@@ -714,10 +715,8 @@ class Checks(unittest.TestCase):
         (Path(config["study_root"]) / "_config" / "urls_1.txt").write_text(
             "https://tbzb.taobao.com/live?liveId=123\n", encoding="utf-8")
         manager = Manager(config, control=folder / "control")
-        class Child:
-            pid = 42345
         with patch.object(manager, "preflight", return_value={"ok": True}), \
-                patch("src.control.server.subprocess.Popen", return_value=Child()), \
+                patch("src.control.server.subprocess.Popen", return_value=RunningChild(42345)), \
                 patch("src.control.server.process_birth", return_value="fake-birth"):
             run = manager.start()
             pause = manager.set_paused(1, True, "quick-pause")
@@ -758,11 +757,8 @@ class Checks(unittest.TestCase):
         manager = Manager(config, control=folder / "control")
         snapshot = None
 
-        class Child:
-            pid = 12345
-
         with patch.object(manager, "preflight", return_value={"ok": True}), \
-                patch("src.control.server.subprocess.Popen", return_value=Child()), \
+                patch("src.control.server.subprocess.Popen", return_value=RunningChild()), \
                 patch("src.control.server.process_birth", return_value="fake-birth"), \
                 patch("src.utils.segment_evidence.probe_video", return_value=600):
             run = manager.start()

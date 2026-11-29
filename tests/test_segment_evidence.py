@@ -62,18 +62,24 @@ def make_archive(folder, responses=None):
     return manifest, source, video
 
 
+def ffprobe_result(duration):
+    output = json.dumps({"format": {"duration": str(duration)},
+                         "streams": [{"codec_type": "video"}]})
+    return subprocess.CompletedProcess(["synthetic"], 0, stdout=output)
+
+
 def test_recovery_rejects_two_minute_video_despite_old_start_and_final(folder):
     source, video, _ = source_segment(folder, finalized=False)
     original = {path: path.read_bytes() for path in (source, video)}
     # Wall clock could be ten minutes or ten years later: measured duration wins.
-    with patch("src.utils.segment_evidence.probe_video", return_value=120):
+    with patch("src.utils.safe_io.subprocess.run", return_value=ffprobe_result(120)):
         rows = recovery.run(folder, "synthetic", folder / "report", create_finals=True)
     assert not rows[0]["technical_valid"]
     assert "120.0" in rows[0]["error"]
     assert not list((folder / "report").rglob("*_final.json"))
     assert all(path.read_bytes() == content for path, content in original.items())
     atomic_json(source.with_name(source.stem + "_final.json"), json.loads(source.read_text(encoding="utf-8")))
-    with patch("src.utils.segment_evidence.probe_video", return_value=120):
+    with patch("src.utils.safe_io.subprocess.run", return_value=ffprobe_result(120)):
         rows = recovery.run(folder, "synthetic", folder / "existing_final_report")
     assert len(rows) == 1 and not rows[0]["technical_valid"]
 
@@ -82,7 +88,7 @@ def test_recovery_attempt_and_existing_session_preserve_timestamps(folder):
     source, video, payload = source_segment(folder, finalized=False)
     (folder / "sessions" / "already_archived_123").mkdir(parents=True)
     before = source.read_bytes(), video.read_bytes()
-    with patch("src.utils.segment_evidence.probe_video", return_value=600):
+    with patch("src.utils.safe_io.subprocess.run", return_value=ffprobe_result(600)):
         default_rows = recovery.run(folder, "synthetic", folder / "report_only")
         rows = recovery.run(folder, "synthetic", folder / "candidates_report", create_finals=True)
     assert "candidate_json" not in default_rows[0]
@@ -98,7 +104,7 @@ def test_recovery_missing_capture_proof_is_report_only(folder):
     source, _, payload = source_segment(folder, finalized=False)
     payload.pop("captured_count")
     atomic_json(source, payload)
-    with patch("src.utils.segment_evidence.probe_video", return_value=600):
+    with patch("src.utils.safe_io.subprocess.run", return_value=ffprobe_result(600)):
         rows = recovery.run(folder, "synthetic", folder / "report", create_finals=True)
     assert rows[0]["technical_valid"] and not rows[0]["candidate_eligible"]
     assert "candidate_json" not in rows[0]
@@ -169,7 +175,7 @@ def test_archive_actual_duration_and_same_size_corruption(folder):
 def test_probe_timeout_is_retained_as_a_segment_issue(folder):
     manifest_path, source, video = make_archive(folder)
     before = source.read_bytes(), video.read_bytes()
-    with patch("src.utils.segment_evidence.probe_video", side_effect=subprocess.TimeoutExpired("synthetic", 40)):
+    with patch("src.utils.safe_io.subprocess.run", side_effect=subprocess.TimeoutExpired("synthetic", 40)):
         _, records, _, issues = inspect_archive(manifest_path, "synthetic")
         rows = recovery.run(folder, "synthetic", folder / "timeout_report")
     assert not records and issues
