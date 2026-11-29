@@ -609,17 +609,41 @@ async function timelineRefresh(loadMore=false) {
   } finally { timelineBusy=false; }
 }
 function setupSectionNavigation() {
-  if(typeof IntersectionObserver==="undefined"||typeof document.querySelectorAll!=="function")return;
-  const links=Array.from(document.querySelectorAll("aside .nav"));
-  const linkById=new Map(links.map(link=>[(link.getAttribute("href")||"").slice(1),link]));
-  const sections=Array.from(document.querySelectorAll("main[id], main section[id]"));
-  const observer=new IntersectionObserver(entries=>{
-    const visible=entries.filter(entry=>entry.isIntersecting).sort((a,b)=>b.intersectionRatio-a.intersectionRatio)[0];
-    if(!visible)return;
-    const active=linkById.get(visible.target.id);if(!active)return;
-    for(const link of links)link.classList.toggle("active",link===active);
-  },{rootMargin:"-18% 0px -68% 0px",threshold:[0,.2,.5]});
-  for(const section of sections)observer.observe(section);
+  if(typeof window.requestAnimationFrame!=="function") return;
+  const entries=Array.from(document.querySelectorAll(".section-nav .nav"),link=>({
+    link, section:$(link.hash.slice(1))
+  })).filter(entry=>entry.section);
+  if(!entries.length) return;
+  const root=document.documentElement;
+  let activeLink, frame;
+
+  function update() {
+    frame=null;
+    const inset=Number.parseFloat(getComputedStyle(root).scrollPaddingTop)||0;
+    let active=entries[0];
+    for(const entry of entries) {
+      if(entry.section.getBoundingClientRect().top>inset+16) break;
+      active=entry;
+    }
+    if(window.scrollY>0&&window.scrollY+window.innerHeight>=root.scrollHeight-2) {
+      active=entries[entries.length-1];
+    }
+    if(active.link===activeLink) return;
+    for(const {link} of entries) {
+      const current=link===active.link;
+      link.classList.toggle("active",current);
+      if(current) link.setAttribute("aria-current","location");
+      else link.removeAttribute("aria-current");
+    }
+    activeLink=active.link;
+  }
+
+  function schedule() {
+    if(frame==null) frame=window.requestAnimationFrame(update);
+  }
+  window.addEventListener("scroll",schedule,{passive:true});
+  window.addEventListener("resize",schedule);
+  schedule();
 }
 setupSectionNavigation();
 $("timeline-run").addEventListener("change",()=>{timelineReset($("timeline-run").value);timelineRefresh().catch(()=>{});});
