@@ -1,8 +1,14 @@
-# 本地采集控制台（2.8.2）
+# 本地采集控制台（2.9.0）
 
 控制台运行在 `http://127.0.0.1:8765`，使用 Python 标准库提供本机网页。首屏显示运行状态、技术有效录制进度和五个 Edge 实例。点击一个通道可跳到对应实例的录制状态与控制按钮。
 
 ## 打开与使用
+
+只想先看界面时，可使用内存演示模式（不启动爬虫、不写 `_control` 或真实数据目录）：
+
+```powershell
+python -B scripts/control_panel.py --demo --open
+```
 
 已有 Python 和爬虫依赖时，双击 `scripts/open_control_panel.vbs`。
 也可以运行：

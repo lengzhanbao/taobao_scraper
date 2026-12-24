@@ -1,6 +1,6 @@
 # Taobao Live Scraper / 淘宝直播爬虫
 
-[![Release](https://img.shields.io/badge/release-v2.8.2-orange.svg)](https://github.com/lengzhanbao/taobao_scraper/releases/latest)
+[![Release](https://img.shields.io/badge/release-v2.9.0-orange.svg)](https://github.com/lengzhanbao/taobao_scraper/releases/latest)
 [![Python Version](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![GitHub Stars](https://img.shields.io/github/stars/lengzhanbao/taobao_scraper.svg)](https://github.com/lengzhanbao/taobao_scraper/stargazers)
@@ -13,7 +13,7 @@
 
 ## 📖 简介
 
-**Taobao Live Scraper v2.8.2** 用于监控、录制和分析淘宝数字人直播。它记录视频、弹幕、商品事件与时间证据，并根据视频和最终 JSON 凭据统计技术有效段数、目标时长达成和归档情况。
+**Taobao Live Scraper v2.9.0** 用于监控、录制和分析淘宝数字人直播。它记录视频、弹幕、商品事件与时间证据，并根据视频和最终 JSON 凭据统计技术有效段数、目标时长达成和归档情况。
 
 [下载最新版本](https://github.com/lengzhanbao/taobao_scraper/releases/latest) · [版本变更](CHANGELOG.md)
 
@@ -65,6 +65,13 @@ python -B scripts/control_panel.py --demo --open
 <p><img src="docs/images/dashboard-redesign-mobile-light.png" alt="手机上的亮色采集控制台" width="260"> <img src="docs/images/dashboard-redesign-mobile-dark.png" alt="手机上的暗色采集控制台" width="260"></p>
 
 </details>
+
+### ✨ 2.9.0 更新
+
+- **界面大改版**：控制台重做为亮 / 暗双主题黑白灰工作台，新增 4 张 KPI 卡片、实例详情抽屉（实时日志 / 数字人检测详情）与移动端汉堡导航、KPI 2×2、全宽抽屉。
+- **新增 `--demo` 演示模式**：`python -B scripts/control_panel.py --demo --open` 以内存模拟数据展示 5 个实例的 `RUNNING` / `RATE_LIMITED` / `COOKIE_EXPIRED` / `STOPPED` 状态、弹幕与检测结果，不启动爬虫、不写 `_control` 或真实数据目录。
+- **主题与可访问性**：View Transitions 圆形扩散切换（不支持时平滑降级），`<head>` 内联脚本防白闪并计入 CSP SHA-256 hash，完整支持 `prefers-reduced-motion`。
+- **仓库清理**：根目录检测脚本迁入 `scripts/`；移除硬编码的真实直播间 ID 默认列表（改用 `LIVE_DETECT_IDS` 环境变量）；研究数据升级说明迁至 `docs/research/`。
 
 ### ✨ 2.8.2 更新
 
@@ -520,7 +527,7 @@ git push origin feature/your-feature-name
 
 ## 📖 Introduction (English)
 
-**Taobao Live Scraper v2.8.2** monitors, records, and analyzes digital human live streams on Taobao.
+**Taobao Live Scraper v2.9.0** monitors, records, and analyzes digital human live streams on Taobao.
 
 [Download the latest release](https://github.com/lengzhanbao/taobao_scraper/releases/latest) · [Changelog](CHANGELOG.md)
 
