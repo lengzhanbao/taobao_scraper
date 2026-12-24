@@ -1,8 +1,10 @@
 """Loopback-only, standard-library dashboard. Crawlers start only on explicit clicks."""
 import argparse
+import base64
 import ctypes
 import copy
 from datetime import datetime
+import hashlib
 import importlib.util
 import json
 import os
@@ -35,6 +37,20 @@ CONTROL = ROOT / "_control"
 VERSION = "2.8.2-local-panel"
 TERMINAL_PHASES = {"stopped", "finished", "login_timeout", "failed"}
 OPERATION_STATUSES = {"accepted", "pending", "applied", "failed", "superseded", "timed_out"}
+WEB_DIR = ROOT / "src" / "control" / "web"
+
+
+def inline_script_hashes():
+    """CSP hashes for the render-blocking theme bootstrap in index.html."""
+    try:
+        html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    except OSError:
+        return []
+    hashes = []
+    for match in re.finditer(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.S | re.I):
+        digest = hashlib.sha256(match.group(1).encode("utf-8")).digest()
+        hashes.append("'sha256-" + base64.b64encode(digest).decode("ascii") + "'")
+    return hashes
 
 
 def _parse_utc_epoch(value):
@@ -1210,6 +1226,8 @@ class Manager:
 
 
 def handler_for(manager, token, expected_origin):
+    script_sources = " ".join(["'self'"] + inline_script_hashes())
+
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, payload, kind="application/json; charset=utf-8"):
             data = json.dumps(payload, ensure_ascii=False).encode() if kind.startswith("application/json") else payload
@@ -1218,7 +1236,9 @@ def handler_for(manager, token, expected_origin):
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'")
+            self.send_header("Content-Security-Policy",
+                             "default-src 'self'; style-src 'self'; script-src " + script_sources +
+                             "; connect-src 'self'; frame-ancestors 'none'")
             self.end_headers()
             self.wfile.write(data)
 
@@ -1300,7 +1320,24 @@ def main():
     parser.add_argument("--ffprobe")
     parser.add_argument("--python")
     parser.add_argument("--open", action="store_true")
+    parser.add_argument("--demo", action="store_true",
+                        help="以内存模拟数据启动控制台（不启动采集、不写入真实数据）")
     args = parser.parse_args()
+    if args.demo:
+        from src.control.demo import DemoManager
+        manager = DemoManager(VERSION)
+        origin = f"http://127.0.0.1:{args.port}"
+        try:
+            server = ThreadingHTTPServer(("127.0.0.1", args.port),
+                                         handler_for(manager, secrets.token_hex(32), origin))
+        except OSError as error:
+            print(f"面板端口 {args.port} 无法启动: {error}")
+            return
+        if args.open:
+            webbrowser.open(origin)
+        print("本地控制台（演示模式）: " + origin, flush=True)
+        server.serve_forever()
+        return
     config = defaults(args.study_root)
     for key in ("ffmpeg", "ffprobe", "python"):
         if getattr(args, key):
