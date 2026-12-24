@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.0] - 2026-12-24
+
+### Added
+
+- 控制台新增 `--demo` 内存演示模式（`src/control/demo.py`）：复用 `/api/*` 契约模拟 5 个直播间的 `RUNNING` / `RATE_LIMITED` / `COOKIE_EXPIRED` / `STOPPED` 状态、弹幕速率与数字人检测结果，不启动进程、不写入 `_control` 或真实数据目录。
+- 控制台新增 4 张 KPI 卡片与实例详情抽屉（实时日志 / 数字人检测详情）。
+
+### Changed
+
+- 控制台界面重做为亮 / 暗双主题黑白灰工作台：亮色 `#FAFAFA` 画布 / `#FFFFFF` 卡片 / `#E5E7EB` 边框，暗色 `#0A0A0A` / `#171717` / `rgba(255,255,255,0.10)`；高频数字统一等宽字体与 `tabular-nums`。
+- 主题切换支持 View Transitions 圆形扩散（不支持时平滑降级）；`<head>` 顶部内联脚本在首屏渲染前写入 `data-theme`，服务端按脚本内容计算 CSP SHA-256 hash。
+- 补齐 `< 768px` 移动端适配：侧栏折叠为汉堡菜单、KPI 2×2、表格横向滚动、抽屉全宽；全站继续遵循 `prefers-reduced-motion`。
+- 更新 README 亮 / 暗双主题界面预览与 `--demo` 快速上手；研究数据升级说明迁至 `docs/research/RESEARCH_DATA_UPGRADE.md`。
+- 根目录 `detect_digital_20260806.py` / `.mjs` 迁入 `scripts/`，`.mjs` 的 `ROOT` 改为仓库根目录。
+
+### Security
+
+- 移除 `src/detector/detect_digital.py` 与检测脚本中硬编码的真实直播间 ID 默认列表；默认目标改由 `LIVE_DETECT_IDS` 环境变量提供，未提供时要求显式传入 `liveId` / `--ids` / `--ids-file`。
+
+### Tests
+
+- 新增 `tests/test_demo_mode.py`（demo 状态契约、限流恢复、URL/日志、CSP 内联脚本 hash）；`pytest` 121 passed，`node tests/test_control_ui.js` 通过。
+
 ## [2.8.2] - 2026-11-29
 
 ### Changed

@@ -25,7 +25,31 @@ const timelineItems = new Map();
 const channelCards = new Map();
 const fieldLabels = {room_gap_seconds:["切换房间等待","秒","进入不同房间前等待；下次启动生效"],page_refresh_seconds:["页面重载间隔","秒","主动重载页面以触发新数据请求；下次启动生效"],status_refresh_seconds:["面板状态刷新","秒","只影响页面显示，不改变采集节奏"],checkpoint_seconds:["中途保存间隔","秒","定期保存状态用于中断恢复；下次启动生效"],listen_timeout_seconds:["监听等待超时","秒","单次监听最长等待，不代表固定采样频率"],scan_timeout_seconds:["页面扫描超时","秒","扫描步骤等待上限"],connect_timeout_seconds:["视频连接超时","秒","连接视频流等待上限"],captcha_timeout_seconds:["验证码等待上限","秒","等待人工完成验证码的最长时间"],stall_timeout_seconds:["断流检测时限","秒","判定录制无进展的等待上限"],max_record_attempts:["录制尝试次数","次","单段失败后的有限尝试上限"],failure_cooldown_minutes:["失败冷却","分钟","失败房间再次尝试前等待"],max_room_failures:["房间失败上限","次","达到后停止重复尝试"],max_collected:["内存预览上限","条","限制内存预览；完整数据仍写入文件"]};
 const $ = id => document.getElementById(id);
+const THEME_KEY = "taobao-console-theme";
+const EXPLICIT_STATE_LABELS = {RATE_LIMITED:"限流重试中",COOKIE_EXPIRED:"Cookie 已失效",STOPPED:"已停止",PAUSED:"已暂停"};
+let demoMode = false;
+let drawerInstance = null;
+let drawerTab = "logs";
 const phaseNames = {starting:"等待启动",ready:"已就绪",waiting:"等待房间 / 冷却",scanning:"检查直播页面",captcha_required:"等待人工完成验证码",connecting:"连接视频流",recording:"录制中",validating:"视频时长校验",segment_completed:"本段已完成",segment_failed:"本段未通过校验",paused:"已暂停",archiving:"归档校验",login_required:"等待 Edge 登录",login_timeout:"登录超时",stopped:"已停止",finished:"已完成",exited:"进程已退出",failed:"失败"};
+function explicitJobState(job) {
+  const control = job && job.status ? job.status.control_state : "";
+  return typeof control === "string" ? control : "";
+}
+function explicitStateClass(job, lost) {
+  if (lost || !job) return "";
+  const control = explicitJobState(job);
+  if (control === "RATE_LIMITED") return " is-warning";
+  if (control === "COOKIE_EXPIRED") return " is-danger";
+  if (control === "STOPPED") return " is-stopped";
+  if (control === "PAUSED" || job.phase === "paused") return " is-paused";
+  if (job.alive) return " is-running";
+  return "";
+}
+function explicitStateLabel(job, lost) {
+  if (lost || !job) return "";
+  const control = explicitJobState(job);
+  return Object.prototype.hasOwnProperty.call(EXPLICIT_STATE_LABELS, control) ? EXPLICIT_STATE_LABELS[control] : "";
+}
 function message(text, error=false) { $("message").hidden=false; $("message").textContent=text; $("message").classList.toggle("error",error); }
 function newOperationId() {
   if(typeof crypto!="undefined"&&crypto.randomUUID)return crypto.randomUUID();
@@ -127,10 +151,11 @@ function renderChannelOverview() {
       parts={card,phase,current,progress,bar};channelCards.set(instance.id,parts);
     }
     const {card,phase,current,progress,bar}=parts;
-    card.className="channel-card"+(!connectionLost&&job?.alive&&job.phase!=="paused"?" is-running":"")+(!connectionLost&&job?.phase==="paused"?" is-paused":"");
+    card.className="channel-card"+explicitStateClass(job,connectionLost);
     const pending=pendingRoomCount(job?.status);
+    const explicitLabel=explicitStateLabel(job,connectionLost);
     phase.textContent=connectionLost?"状态未知":job?.phase==="finished"&&pending>0?"待归档 "+pending+" 间":
-      job?(phaseNames[job.phase]||job.phase||"未知状态"):"未启动";
+      job?(explicitLabel||phaseNames[job.phase]||job.phase||"未知状态"):"未启动";
     const status=job?.status;
     current.textContent=connectionLost?"当前直播 · 未知":job?.alive&&status?.live_id?
       "第 "+(Number.isFinite(status.segment_index)?status.segment_index:"未知")+" 段 · "+status.live_id:
@@ -172,7 +197,8 @@ function renderInstances() {
       tr.children[4].append(note);
     }
     const job=state.jobs.find(j=>j.instance_id===i.id);
-    const label=tr.children[5].children[0];label.className="job-phase"+(job?.alive&&job.phase!=="paused"&&!connectionLost?" running":"");label.textContent=connectionLost?"连接中断 · 状态未知":job?(phaseNames[job.phase]||job.phase):"未启动";
+    const label=tr.children[5].children[0];label.className="job-phase"+explicitStateClass(job,connectionLost);
+    label.textContent=connectionLost?"连接中断 · 状态未知":job?(explicitStateLabel(job,connectionLost)||phaseNames[job.phase]||job.phase):"未启动";
     if(job?.stop_requested&&job.alive)label.textContent+=" · 停止已请求";
     else if(job?.pause_requested&&job.alive&&job.phase!=="paused")label.textContent+=" · 暂停已请求";
     const statusNote=tr.children[5].children[1];statusNote.textContent=connectionLost?"":statusDetails(job?.status,job?.alive&&job.phase==="waiting"?job.status?.reason||"":"");statusNote.hidden=!statusNote.textContent;
@@ -185,7 +211,9 @@ function renderInstances() {
     const control=document.createElement("button");control.className="instance-control";control.dataset.instance=i.id;
     control.dataset.operation=job?.pause_requested?"resume":"pause";control.textContent=job?.pause_requested?"▶ 继续":"Ⅱ 暂停";
     control.disabled=busy||connectionLost||!job?.alive||!job.pause_supported||job.stop_requested;
-    tr.children[7].replaceChildren(control);
+    const detail=document.createElement("button");detail.type="button";detail.className="drawer-trigger";
+    detail.dataset.instance=String(i.id);detail.textContent="详情";detail.setAttribute("aria-label","查看实例 "+i.id+" 日志与检测详情");
+    tr.children[7].replaceChildren(control,detail);
     if(job?.alive&&!job.pause_supported) {const note=document.createElement("small");note.textContent="下次启动支持暂停";tr.children[7].append(note);}
   }
   $("enabled-count").textContent=state.instances.filter(i=>i.enabled).length+" 个实例已启用";
@@ -239,6 +267,249 @@ function renderChecks(result) {
   $("checks").className="check-grid";$("checks").replaceChildren();
   for(const item of result.checks) {const row=document.createElement("div");row.className="check-item";const mark=document.createElement("span");mark.className="check-mark"+(!item.ok?" bad":"");mark.textContent=item.ok?"✓":item.required?"!":"○";const content=document.createElement("div");content.textContent=item.name;const detail=document.createElement("small");detail.textContent=item.detail;content.append(detail);row.append(mark,content);$("checks").append(row);}
 }
+function renderKpis() {
+  if (!state) return;
+  const jobs = Array.isArray(state.jobs) ? state.jobs : [];
+  const alive = jobs.filter(job => job.alive).length;
+  const paused = jobs.filter(job => job.alive && job.phase === "paused").length;
+  const total = Array.isArray(state.instances) ? state.instances.length : 5;
+  const running = $("kpi-running");
+  if (running) running.textContent = alive + " / " + total;
+  const runningNote = $("kpi-running-note");
+  if (runningNote) runningNote.textContent = alive ? (paused ? paused + " 个已暂停" : "全部实例按计划运行") : "当前没有运行中的实例";
+  const runningDot = $("kpi-running-dot");
+  if (runningDot) runningDot.className = "kpi-dot " + (alive ? (paused ? "warn" : "ok") : "");
+  const metrics = state.live_metrics && typeof state.live_metrics === "object" ? state.live_metrics : null;
+  const rate = metrics && Number.isFinite(Number(metrics.danmaku_per_minute)) ? Number(metrics.danmaku_per_minute) : null;
+  const danmaku = $("kpi-danmaku");
+  if (danmaku) danmaku.textContent = rate === null ? "—" : rate.toLocaleString("zh-CN");
+  const danmakuNote = $("kpi-danmaku-note");
+  if (danmakuNote) danmakuNote.textContent = rate === null ? "采集器暂未上报实时弹幕速率" : (demoMode ? "演示数据 · 随刷新跳动" : "实时弹幕吞吐量");
+  const totals = state.totals || {};
+  const markers = totals.digital_markers;
+  const markersKnown = Boolean(markers && ["all_true", "not_all_true", "missing"].every(key => Number.isFinite(markers[key])) && Number.isFinite(totals.valid_segments));
+  const hits = metrics && Number.isFinite(Number(metrics.digital_human_hits)) ? Number(metrics.digital_human_hits) : (markersKnown ? markers.all_true : null);
+  const digital = $("kpi-digital");
+  if (digital) digital.textContent = hits === null ? "—" : String(hits);
+  const digitalNote = $("kpi-digital-note");
+  if (digitalNote) digitalNote.textContent = markersKnown ? ("全 true " + markers.all_true + " · 非全 true " + markers.not_all_true + " · 缺失 " + markers.missing) : "先核验录制凭据";
+  let disk = "—", diskNote = "尚未检查环境";
+  const checks = state.preflight && Array.isArray(state.preflight.checks) ? state.preflight.checks : [];
+  const diskCheck = checks.find(item => item && item.name === "剩余空间");
+  if (diskCheck) {
+    const match = String(diskCheck.detail || "").match(/([\d.]+)\s*GB/i);
+    disk = match ? match[1] + " GB" : (diskCheck.ok ? "可用" : "空间不足");
+    diskNote = diskCheck.ok ? "保留原视频会增加占用" : "磁盘空间不足";
+  }
+  const diskValue = $("kpi-disk");
+  if (diskValue) diskValue.textContent = disk;
+  const diskText = $("kpi-disk-note");
+  if (diskText) diskText.textContent = diskNote;
+}
+function pageRoot() { return typeof document !== "undefined" && document.documentElement ? document.documentElement : null; }
+function themeFromStorage() {
+  try { return typeof localStorage !== "undefined" ? localStorage.getItem(THEME_KEY) : null; } catch (error) { return null; }
+}
+function prefersDark() {
+  try { return Boolean(typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches); } catch (error) { return false; }
+}
+function reduceMotion() {
+  try { return Boolean(typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (error) { return false; }
+}
+function currentTheme() {
+  const root = pageRoot();
+  if (root && root.dataset && (root.dataset.theme === "dark" || root.dataset.theme === "light")) return root.dataset.theme;
+  const saved = themeFromStorage();
+  return saved === "dark" || saved === "light" ? saved : (prefersDark() ? "dark" : "light");
+}
+function updateThemeButton(theme) {
+  const button = $("theme-toggle");
+  if (!button) return;
+  const dark = theme === "dark";
+  const label = dark ? "切换到浅色主题" : "切换到深色主题";
+  button.setAttribute("aria-label", label);
+  button.setAttribute("title", label);
+  button.setAttribute("aria-pressed", dark ? "true" : "false");
+  const icon = $("theme-icon");
+  if (icon) icon.textContent = dark ? "☀" : "☾";
+}
+function applyTheme(theme) {
+  const root = pageRoot();
+  if (root && root.dataset) root.dataset.theme = theme;
+  try { if (typeof localStorage !== "undefined") localStorage.setItem(THEME_KEY, theme); } catch (error) {}
+  updateThemeButton(theme);
+}
+function setupThemeToggle() {
+  updateThemeButton(currentTheme());
+  const button = $("theme-toggle");
+  if (!button) return;
+  button.addEventListener("click", event => {
+    const next = currentTheme() === "dark" ? "light" : "dark";
+    const root = pageRoot();
+    const fadeFallback = () => {
+      if (root && root.classList) {
+        root.classList.add("theme-fade");
+        applyTheme(next);
+        setTimeout(() => root.classList.remove("theme-fade"), 240);
+      } else applyTheme(next);
+    };
+    if (root && typeof document.startViewTransition === "function" && typeof root.animate === "function" && !reduceMotion()) {
+      const rect = typeof button.getBoundingClientRect === "function" ? button.getBoundingClientRect() : {left: 0, top: 0, width: 0, height: 0};
+      const x = event && typeof event.clientX === "number" ? event.clientX : rect.left + rect.width / 2;
+      const y = event && typeof event.clientY === "number" ? event.clientY : rect.top + rect.height / 2;
+      const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+      try {
+        const transition = document.startViewTransition(() => applyTheme(next));
+        if (transition && transition.ready) {
+          transition.ready.then(() => {
+            try {
+              root.animate(
+                {clipPath: ["circle(0px at " + x + "px " + y + "px)", "circle(" + radius + "px at " + x + "px " + y + "px)"]},
+                {duration: 420, easing: "cubic-bezier(0.16, 1, 0.3, 1)", pseudoElement: "::view-transition-new(root)"}
+              );
+              root.classList.add("theme-vt");
+            } catch (error) { /* keep the browser's default cross-fade */ }
+          }).catch(() => {});
+        }
+        if (transition && transition.finished && typeof transition.finished.finally === "function") {
+          transition.finished.finally(() => root.classList.remove("theme-vt")).catch(() => {});
+        }
+      } catch (error) { fadeFallback(); }
+    } else {
+      fadeFallback();
+    }
+  });
+}
+function setNavOpen(open) {
+  const sidebar = $("sidebar");
+  const scrim = $("nav-scrim");
+  const toggle = $("nav-toggle");
+  if (sidebar) sidebar.classList.toggle("open", Boolean(open));
+  if (scrim) scrim.hidden = !open;
+  if (toggle) toggle.setAttribute("aria-expanded", open ? "true" : "false");
+}
+function setupMobileNav() {
+  const toggle = $("nav-toggle");
+  if (toggle) toggle.addEventListener("click", () => {
+    const sidebar = $("sidebar");
+    setNavOpen(!(sidebar && sidebar.classList.contains("open")));
+  });
+  const close = $("nav-close");
+  if (close) close.addEventListener("click", () => setNavOpen(false));
+  const scrim = $("nav-scrim");
+  if (scrim) scrim.addEventListener("click", () => setNavOpen(false));
+  if (typeof document.querySelectorAll === "function") {
+    for (const link of document.querySelectorAll(".section-nav .nav")) link.addEventListener("click", () => setNavOpen(false));
+  }
+}
+function drawerLogRefresh() {
+  if (drawerInstance === null) return;
+  const target = drawerInstance;
+  api("/api/log?instance=" + target).then(result => {
+    if (drawerInstance !== target) return;
+    const content = $("drawer-log-content");
+    if (content) content.textContent = result.text;
+  }).catch(error => {
+    if (drawerInstance !== target) return;
+    const content = $("drawer-log-content");
+    if (content) content.textContent = "日志读取失败：" + error.message;
+  });
+}
+function detectionDetails(instanceId) {
+  const job = state && Array.isArray(state.jobs) ? state.jobs.find(item => item.instance_id === instanceId) : null;
+  const status = job && job.status ? job.status : {};
+  const live = state && state.live_metrics && state.live_metrics.detections ? state.live_metrics.detections[String(instanceId)] : null;
+  const meta = [
+    ["直播 ID", status.live_id || "—"],
+    ["当前段", status.segment_index ? "第 " + status.segment_index + " 段" : "—"],
+    ["最近扫描", status.last_scan_result ? scanResultName(status.last_scan_result) : "—"],
+    ["最近响应", status.latest_response_t ? statusClock(status.latest_response_t) : "—"],
+    ["最近落盘", status.last_persisted_t ? statusClock(status.last_persisted_t) : "—"]
+  ];
+  if (live && typeof live === "object") {
+    return {verdict: live.verdict || "unknown", verdictText: live.verdict_text || "未检测",
+      confidence: Number.isFinite(live.confidence) ? Math.round(live.confidence * 100) + "%" : "—",
+      features: Array.isArray(live.features) ? live.features : [], rules: Array.isArray(live.rules) ? live.rules : [],
+      hasThumbnail: Boolean(live.has_thumbnail), meta};
+  }
+  const features = [];
+  if (status.last_scan_result) features.push("最近扫描结果：" + scanResultName(status.last_scan_result));
+  if (job && job.phase) features.push("当前阶段：" + (phaseNames[job.phase] || job.phase));
+  if (status.pending_archive_reason) features.push("归档说明：" + status.pending_archive_reason);
+  return {verdict: "unknown", verdictText: status.last_scan_result ? scanResultName(status.last_scan_result) : "未检测", confidence: "—",
+    features, rules: [], hasThumbnail: false, meta};
+}
+function renderDetection() {
+  if (drawerInstance === null) return;
+  const info = detectionDetails(drawerInstance);
+  const verdict = $("detect-verdict");
+  if (verdict) {
+    verdict.textContent = info.verdictText;
+    verdict.className = "badge" + (info.verdict === "digital_human" ? " ok" : (info.verdict === "human" || info.confidence !== "—") ? " warn" : "");
+  }
+  const confidence = $("detect-confidence");
+  if (confidence) confidence.textContent = info.confidence;
+  const thumb = $("detect-thumb");
+  if (thumb) thumb.hidden = !info.hasThumbnail;
+  const meta = $("detect-meta");
+  if (meta) {
+    meta.replaceChildren();
+    for (const [name, value] of info.meta) {
+      const dt = document.createElement("dt"); dt.textContent = name;
+      const dd = document.createElement("dd"); dd.textContent = value;
+      meta.append(dt, dd);
+    }
+  }
+  const features = $("detect-features");
+  if (features) {
+    features.replaceChildren();
+    const items = info.features.concat(info.rules.map(rule => "规则 · " + rule));
+    if (!items.length) {
+      const empty = document.createElement("li"); empty.className = "detect-empty";
+      empty.textContent = "暂无检测详情（该实例尚未产生扫描记录）。";
+      features.append(empty);
+    } else for (const item of items) {
+      const li = document.createElement("li"); li.textContent = item; features.append(li);
+    }
+  }
+}
+function setDrawerTab(tab) {
+  drawerTab = tab === "detect" ? "detect" : "logs";
+  const logsPanel = $("drawer-logs-panel"), detectPanel = $("drawer-detect-panel");
+  if (logsPanel) logsPanel.hidden = drawerTab !== "logs";
+  if (detectPanel) detectPanel.hidden = drawerTab !== "detect";
+  const logsTab = $("drawer-tab-logs"), detectTab = $("drawer-tab-detect");
+  if (logsTab) { logsTab.classList.toggle("active", drawerTab === "logs"); logsTab.setAttribute("aria-selected", drawerTab === "logs" ? "true" : "false"); }
+  if (detectTab) { detectTab.classList.toggle("active", drawerTab === "detect"); detectTab.setAttribute("aria-selected", drawerTab === "detect" ? "true" : "false"); }
+  if (drawerTab === "detect") renderDetection(); else drawerLogRefresh();
+}
+function openDrawer(instanceId, tab = "logs") {
+  drawerInstance = instanceId;
+  const drawer = $("detail-drawer"), scrim = $("drawer-scrim");
+  if (drawer) { drawer.classList.toggle("open", true); drawer.setAttribute("aria-hidden", "false"); }
+  if (scrim) scrim.hidden = false;
+  const title = $("drawer-title");
+  if (title) title.textContent = "Edge " + instanceId + " 详情";
+  setDrawerTab(tab);
+}
+function closeDrawer() {
+  const drawer = $("detail-drawer"), scrim = $("drawer-scrim");
+  if (drawer) { drawer.classList.toggle("open", false); drawer.setAttribute("aria-hidden", "true"); }
+  if (scrim) scrim.hidden = true;
+  drawerInstance = null;
+}
+function setupDrawer() {
+  const close = $("drawer-close"); if (close) close.addEventListener("click", closeDrawer);
+  const scrim = $("drawer-scrim"); if (scrim) scrim.addEventListener("click", closeDrawer);
+  const logsTab = $("drawer-tab-logs"); if (logsTab) logsTab.addEventListener("click", () => setDrawerTab("logs"));
+  const detectTab = $("drawer-tab-detect"); if (detectTab) detectTab.addEventListener("click", () => setDrawerTab("detect"));
+  if (typeof document.addEventListener === "function") document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    const drawer = $("detail-drawer");
+    if (drawer && drawer.classList.contains("open")) closeDrawer();
+    setNavOpen(false);
+  });
+}
 function refresh() {
   if(stateRefreshPromise)return stateRefreshPromise;
   stateRefreshPromise=refreshState().finally(()=>{stateRefreshPromise=null;});
@@ -267,6 +538,8 @@ async function refreshState() {
     throw error;
   }
   state=latest;token=state.token;refreshFailures=0;connectionLost=false;
+  demoMode=Boolean(state.demo_mode);
+  for(const id of ["demo-badge","demo-badge-top"]) {const badge=$(id);if(badge)badge.hidden=!demoMode;}
   const versionParts=(state.version||"").match(/^(\d+)\.(\d+)/);
   const major=versionParts?Number(versionParts[1]):0;
   const minor=versionParts?Number(versionParts[2]):0;
@@ -279,7 +552,7 @@ async function refreshState() {
   $("run-summary").hidden=!settingsV27Supported;
   scheduleStatePoll();
   if(!dirty) fillSettings();
-  renderInstances();renderChannelOverview();renderAttempts();renderChecks(state.preflight);
+  renderInstances();renderChannelOverview();renderAttempts();renderChecks(state.preflight);renderKpis();
   $("rooms").textContent=state.totals.rooms;$("completed").textContent=state.totals.completed_rooms;$("recorded").textContent=state.totals.recorded_segments;$("remaining").textContent=state.totals.remaining_segments;
   $("verified").textContent=Number.isFinite(state.totals.valid_segments)?state.totals.valid_segments:"未核验";
   $("archived").textContent=Number.isFinite(state.totals.archived_segments)?state.totals.archived_segments:"未核验";
@@ -369,11 +642,18 @@ $("settings-form").addEventListener("submit",event=>{event.preventDefault();retu
 $("check").addEventListener("click",()=>action(async()=>{if(dirty)throw new Error("先保存当前设置，再检查环境。");const result=await api("/api/check",{});renderChecks(result);message(result.ok?"环境检查通过，可以启动采集。":"有启动条件未满足，请查看环境检查。",!result.ok);}));
 $("start").addEventListener("click",()=>action(async()=>{if(dirty)throw new Error("请先保存当前设置。");await api("/api/start",{});message("采集已启动。无需保持页面或命令行窗口打开。");}));
 $("stop").addEventListener("click",()=>action(async()=>{const result=await api("/api/stop",{operation_id:newOperationId()});message(result.message+"；worker 确认和停止完成状态见事件时间线。");}));
-$("instance-rows").addEventListener("click",event=>{const button=event.target.closest("button.instance-control");if(!button||button.disabled)return;const instanceId=Number(button.dataset.instance);const operation=button.dataset.operation;action(async()=>{const result=await api("/api/"+operation,{instance_id:instanceId,operation_id:newOperationId()});message(result.message);});});
+$("instance-rows").addEventListener("click",event=>{
+  const target=event.target;
+  if(target&&target.classList&&target.classList.contains("drawer-trigger")){openDrawer(Number(target.dataset.instance),"logs");return;}
+  const button=target.closest("button.instance-control");if(!button||button.disabled)return;const instanceId=Number(button.dataset.instance);const operation=button.dataset.operation;action(async()=>{const result=await api("/api/"+operation,{instance_id:instanceId,operation_id:newOperationId()});message(result.message);});
+});
 $("refresh-log").addEventListener("click",()=>logRefresh().catch(e=>message(e.message,true)));
 $("log-instance").addEventListener("change",()=>logRefresh().catch(e=>message(e.message,true)));
+setupThemeToggle();
+setupMobileNav();
+setupDrawer();
 refresh().catch(e=>message("无法连接控制台："+e.message,true));
-function scheduleStatePoll() {const period=Math.max(2,Number(state?.settings?.status_refresh_seconds)||5);if(statePollTimer&&period===statePollPeriod)return;if(statePollTimer)clearInterval(statePollTimer);statePollPeriod=period;statePollTimer=setInterval(()=>{if(!busy){refresh().catch(()=>{});refreshUrlStats();timelineRefresh();}},period*1000);}
+function scheduleStatePoll() {const period=Math.max(2,Number(state?.settings?.status_refresh_seconds)||5);if(statePollTimer&&period===statePollPeriod)return;if(statePollTimer)clearInterval(statePollTimer);statePollPeriod=period;statePollTimer=setInterval(()=>{if(!busy){refresh().catch(()=>{});refreshUrlStats();timelineRefresh();if(drawerInstance!==null){if(drawerTab==="detect")renderDetection();else drawerLogRefresh();}}},period*1000);}
 scheduleStatePoll();
 setInterval(()=>{if(!busy)logRefresh().catch(()=>{});},7000);
 

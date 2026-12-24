@@ -1,13 +1,30 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="utf-8">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("taobao-console-theme");
+        var dark = saved === "dark" || (!saved && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      } catch (error) {
+        document.documentElement.setAttribute("data-theme", "light");
+      }
+    })();
+  </script>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>淘宝直播 · 采集控制台</title>
   <link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
 </head>
 <body>
-  <aside>
-    <div class="brand"><span class="brandmark" aria-hidden="true"></span><div>直播研究<span class="subbrand">淘宝直播采集</span></div></div>
+  <a class="skip-link" href="#overview">跳到主要内容</a>
+  <aside id="sidebar" aria-label="控制台侧栏">
+    <div class="sidebar-head">
+      <div class="brand"><span class="brandmark" aria-hidden="true"></span><div>直播研究<span class="subbrand">淘宝直播采集</span></div></div>
+      <button id="nav-close" class="icon-button nav-close" type="button" aria-label="关闭导航">✕</button>
+    </div>
     <nav class="section-nav" aria-label="控制台导航">
       <a class="nav active" href="#overview" aria-current="location"><span class="nav-icon" aria-hidden="true">◈</span>采集总览</a>
       <a class="nav" href="#instances"><span class="nav-icon" aria-hidden="true">▤</span>实例与进度</a>
@@ -18,15 +35,51 @@
       <a class="nav" href="#timeline"><span class="nav-icon" aria-hidden="true">◷</span>运行时间线</a>
       <a class="nav" href="#logs"><span class="nav-icon" aria-hidden="true">≡</span>运行日志</a>
     </nav>
-    <div class="side-bottom"><span class="dot" aria-hidden="true"></span> 仅本机访问</div>
+    <div class="side-bottom"><span class="dot" aria-hidden="true"></span> 仅本机访问 <span class="badge demo" id="demo-badge" hidden>演示模式</span></div>
   </aside>
+  <div class="nav-scrim" id="nav-scrim" hidden></div>
   <main>
-    <header><span class="crumb">直播研究 <span aria-hidden="true">/</span> 采集控制台</span><span class="pill" id="version">正在连接</span></header>
+    <header>
+      <div class="topbar-left">
+        <button id="nav-toggle" class="icon-button nav-toggle" type="button" aria-label="打开导航" aria-controls="sidebar" aria-expanded="false">☰</button>
+        <span class="crumb">直播研究 <span aria-hidden="true">/</span> 采集控制台</span>
+      </div>
+      <div class="topbar-right">
+        <span class="badge demo" id="demo-badge-top" hidden>演示模式</span>
+        <button id="theme-toggle" class="icon-button theme-toggle" type="button" aria-label="切换到深色主题" title="切换到深色主题" aria-pressed="false"><span class="theme-icon" id="theme-icon" aria-hidden="true">☾</span></button>
+        <span class="pill" id="version">正在连接</span>
+      </div>
+    </header>
     <section class="heading" id="overview">
-      <h1>淘宝直播采集控制台</h1>
+      <div class="heading-copy">
+        <p class="eyebrow">Live Collection Console</p>
+        <h1>淘宝直播采集控制台</h1>
+      </div>
       <div class="actions"><button id="check">检查环境</button><button id="start" class="primary"><span aria-hidden="true">▶</span> 启动采集</button></div>
     </section>
     <div id="message" role="status" aria-live="polite" class="message" hidden></div>
+    <section class="kpi-strip" aria-label="关键指标">
+      <article class="kpi-card">
+        <div class="kpi-head"><span class="kpi-label">运行中实例</span><span class="kpi-dot" id="kpi-running-dot" aria-hidden="true"></span></div>
+        <strong class="kpi-value" id="kpi-running">—</strong>
+        <small class="kpi-note" id="kpi-running-note">读取状态中</small>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-head"><span class="kpi-label">实时弹幕 / 分</span><span class="kpi-dot" aria-hidden="true"></span></div>
+        <strong class="kpi-value" id="kpi-danmaku">—</strong>
+        <small class="kpi-note" id="kpi-danmaku-note">等待状态同步</small>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-head"><span class="kpi-label">数字人命中</span><span class="kpi-dot" aria-hidden="true"></span></div>
+        <strong class="kpi-value" id="kpi-digital">—</strong>
+        <small class="kpi-note" id="kpi-digital-note">先核验录制凭据</small>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-head"><span class="kpi-label">磁盘余量</span><span class="kpi-dot" aria-hidden="true"></span></div>
+        <strong class="kpi-value" id="kpi-disk">—</strong>
+        <small class="kpi-note" id="kpi-disk-note">尚未检查环境</small>
+      </article>
+    </section>
     <section class="monitor" aria-labelledby="channel-overview-title">
       <div class="status-strip">
         <div class="run-state">
@@ -126,5 +179,27 @@
     <section class="card" id="logs"><div class="card-header"><div><h2>运行日志</h2><p>仅显示由这个控制台启动的任务</p></div><div class="log-actions"><label for="log-instance">实例</label><select id="log-instance"><option value="1">Edge 1</option><option value="2">Edge 2</option><option value="3">Edge 3</option><option value="4">Edge 4</option><option value="5">Edge 5</option></select><button id="refresh-log">刷新</button></div></div><pre id="log-content">暂无本次运行日志。</pre></section>
     <footer><span>关闭页面不影响采集进程 · 面板刷新间隔可配置</span><span id="code-root"></span></footer>
   </main>
+  <div class="drawer-scrim" id="drawer-scrim" hidden></div>
+  <aside class="drawer" id="detail-drawer" aria-hidden="true" aria-label="实例日志与检测详情">
+    <div class="drawer-head">
+      <div><p class="eyebrow">Instance Detail</p><h2 id="drawer-title">实例详情</h2></div>
+      <button id="drawer-close" class="icon-button" type="button" aria-label="关闭抽屉">✕</button>
+    </div>
+    <div class="drawer-tabs" role="tablist" aria-label="详情视图">
+      <button id="drawer-tab-logs" class="drawer-tab active" type="button" role="tab" aria-selected="true" aria-controls="drawer-logs-panel">实时日志</button>
+      <button id="drawer-tab-detect" class="drawer-tab" type="button" role="tab" aria-selected="false" aria-controls="drawer-detect-panel">检测详情</button>
+    </div>
+    <div class="drawer-body">
+      <section id="drawer-logs-panel" class="drawer-panel" role="tabpanel" aria-labelledby="drawer-tab-logs">
+        <pre id="drawer-log-content">选择实例查看实时日志。</pre>
+      </section>
+      <section id="drawer-detect-panel" class="drawer-panel" role="tabpanel" aria-labelledby="drawer-tab-detect" hidden>
+        <div class="detect-verdict"><span class="badge" id="detect-verdict">未检测</span><strong id="detect-confidence">—</strong></div>
+        <div class="detect-thumb" id="detect-thumb" hidden><span>抽帧预览（演示数据）</span></div>
+        <dl class="detect-meta" id="detect-meta"></dl>
+        <ul class="detect-features" id="detect-features"></ul>
+      </section>
+    </div>
+  </aside>
 </body>
 </html>

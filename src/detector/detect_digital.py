@@ -37,28 +37,13 @@ COOKIE_JSON = STUDY_ROOT / "_config" / "taobao_cookies.json"
 DEFAULT_TXT = STUDY_ROOT / "sessions" / "数字人确认.txt"
 EDGE_PATH = CFG_EDGE_PATH
 
-DEFAULT_IDS = [
-    "4185708607630442",
-    "2159201216030444",
-    "3802945795113668",
-    "1798606982673197",
-    "4440671415937176",
-    "2835520390595837",
-    "3662375446845606",
-    "906353825743304",
-    "2320599129799487",
-    "3877462002379074",
-    "1906390834281132",
-    "3953145595953056",
-    "2772046376030968",
-    "4414154203819745",
-    "3194494387131868",
-    "2966900568804956",
-    "3266226158167777",
-    "3968170402713334",
-    "3203763468795195",
-    "2779840023470123",
-]
+def _env_default_ids():
+    """Optional default liveIds from LIVE_DETECT_IDS; never hardcode real rooms in source."""
+    raw = os.environ.get("LIVE_DETECT_IDS", "")
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
+DEFAULT_IDS = _env_default_ids()
 # 兼容旧引用
 ID_LIST = DEFAULT_IDS
 
@@ -331,7 +316,8 @@ def check_one(page, live_id):
 
 
 def main(argv=None):
-    """用法: python detect_digital.py [liveId] [--ids a,b] [--ids-file x.txt] [--out out.txt]"""
+    """用法: python scripts/detect_digital_20260806.py [liveId] [--ids a,b] [--ids-file x.txt] [--out out.txt]
+    未传入直播 ID 时读取环境变量 LIVE_DETECT_IDS（逗号分隔）。"""
     if ChromiumPage is None or ChromiumOptions is None:
         log("DrissionPage not installed")
         sys.exit(1)
@@ -354,6 +340,8 @@ def main(argv=None):
                if l.strip() and not l.startswith("#")]
     else:
         ids = list(DEFAULT_IDS)
+        if not ids:
+            ap.error("请提供 liveId、--ids、--ids-file，或设置环境变量 LIVE_DETECT_IDS（逗号分隔）")
     txt_path = Path(args.out)
 
     txt_path.parent.mkdir(parents=True, exist_ok=True)

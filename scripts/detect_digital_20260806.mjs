@@ -10,7 +10,7 @@ const { chromium } = playwrightCorePath
   ? require(playwrightCorePath)
   : require('playwright-core');
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)));
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STUDY_ROOT = path.join(ROOT, '直播研究数据');
 const COOKIE_JSON = path.join(STUDY_ROOT, '_config', 'taobao_cookies.json');
 const NOW = new Date();
@@ -25,28 +25,10 @@ const PROFILE_DIR = path.join(ROOT, `.digital_check_playwright_${Date.now()}`);
 const LOG_DIR = path.join(ROOT, '_logs');
 const LOG_PATH = path.join(LOG_DIR, `detect_digital_${Date.now()}.log`);
 
-const ID_LIST = [
-  '4185708607630442',
-  '2159201216030444',
-  '3802945795113668',
-  '1798606982673197',
-  '4440671415937176',
-  '2835520390595837',
-  '3662375446845606',
-  '906353825743304',
-  '2320599129799487',
-  '3877462002379074',
-  '1906390834281132',
-  '3953145595953056',
-  '2772046376030968',
-  '4414154203819745',
-  '3194494387131868',
-  '2966900568804956',
-  '3266226158167777',
-  '3968170402713334',
-  '3203763468795195',
-  '2779840023470123',
-];
+const ID_LIST = (process.env.LIVE_DETECT_IDS || '')
+  .split(',')
+  .map((item) => item.trim())
+  .filter(Boolean);
 
 function log(message) {
   const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
@@ -269,6 +251,10 @@ async function main() {
     } else {
       ids = [...new Set(inputArgs)];
     }
+  }
+  if (!ids.length) {
+    console.error('Usage: node scripts/detect_digital_20260806.mjs [ids.txt | liveId ...] (or set LIVE_DETECT_IDS=a,b)');
+    process.exit(2);
   }
   log(`start detector, ids=${ids.length}`);
   const context = await chromium.launchPersistentContext(PROFILE_DIR, {
