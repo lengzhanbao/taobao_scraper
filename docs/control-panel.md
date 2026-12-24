@@ -154,4 +154,4 @@ node --check src/control/web/app.js
 
 本次没有批量处理真实历史数据。正式核验历史数据时先查看报告，再决定如何使用候选。
 
-旧 `detect_digital_20260806.py` 已转为共用检测器入口，汇总一次检测窗口的全部相关响应和标记；短检测结果不代表随后整段录制的标记。
+旧 `detect_digital_20260806.py` 已转为共用检测器入口（现位于 `scripts/detect_digital_20260806.py`），汇总一次检测窗口的全部相关响应和标记；短检测结果不代表随后整段录制的标记。默认不内置任何直播间 ID，请通过 `liveId`、`--ids`、`--ids-file` 或环境变量 `LIVE_DETECT_IDS`（逗号分隔）提供目标。

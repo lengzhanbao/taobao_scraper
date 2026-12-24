@@ -59,7 +59,7 @@
 | `src/parser/product_events.py` | 商品事件、价格角色、归属过滤与区间推断的唯一实现 |
 | `src/crawler/attempt_log.py` | 采集尝试台账的单一写入器与失败分类 |
 | `tests/test_research_upgrade.py` | 本轮新增行为的回归测试（质量、归属、商品、时间、台账、流式 JSON、解析归档） |
-| `docs/RESEARCH_DATA_UPGRADE.md` | 面向研究使用者的数据说明、字段解释、路径与限制 |
+| `docs/research/RESEARCH_DATA_UPGRADE.md` | 面向研究使用者的数据说明、字段解释、路径与限制 |
 
 ### 3.2 修改的核心源码
 

@@ -35,26 +35,34 @@
 - 💼 竞品直播策略分析
 - 🎓 学术研究数据采集
 
-### 🖥️ 本地控制台界面预览（v2.8.2）
+### 🖥️ 本地控制台界面预览（亮 / 暗双主题）
 
-![淘宝直播采集控制台 v2.8.2 运行总览，显示有效录制进度和五个 Edge 实例](docs/images/dashboard-v2.8.2-overview.png)
+无需 Cookie 或真实采集环境，可直接用内存模拟数据启动控制台查看完整界面（不会启动爬虫，也不会写入 `_control` 或真实数据目录）：
 
-截图使用模拟采集数据。
+```bash
+python -B scripts/control_panel.py --demo --open
+```
+
+**亮色主题**
+
+![淘宝直播采集控制台亮色主题：KPI 条、五通道实例与录制质量](docs/images/dashboard-redesign-light.png)
+
+**暗色主题**
+
+![淘宝直播采集控制台暗色主题：KPI 条、五通道实例与录制质量](docs/images/dashboard-redesign-dark.png)
+
+截图使用 `--demo` 模拟数据，仅用于界面预览。
 
 <details>
-<summary>实例进度、运行日志和手机布局</summary>
+<summary>实例详情抽屉与手机布局</summary>
 
-**实例与采集进度 · 最近采集尝试**
+**实例日志 / 数字人检测详情抽屉**
 
-![五个实例的运行状态和最近采集结果](docs/images/dashboard-v2.8.2-instances.png)
+![实例日志与数字人检测详情抽屉](docs/images/dashboard-redesign-drawer.png)
 
-**环境检查 · 运行时间线 · 深色日志终端**
+**手机布局（亮 / 暗主题）**
 
-![环境检查结果、运行事件时间线和日志](docs/images/dashboard-v2.8.2-logs.png)
-
-**手机布局**
-
-<img src="docs/images/dashboard-v2.8.2-mobile.png" alt="手机上的采集控制台运行总览" width="390">
+<p><img src="docs/images/dashboard-redesign-mobile-light.png" alt="手机上的亮色采集控制台" width="260"> <img src="docs/images/dashboard-redesign-mobile-dark.png" alt="手机上的暗色采集控制台" width="260"></p>
 
 </details>
 
@@ -77,7 +85,7 @@
 
 ### 研究数据升级 2.8.0：质量、商品事件与时间证据
 
-2.8.0 的改动目标是提高已有采集结果对科研分析的支持能力，而不是增加采集数量或重做控制台。新增输出与字段说明见 [研究数据升级说明](docs/RESEARCH_DATA_UPGRADE.md)，逐项修改与测试结果见 [优化报告](OPTIMIZATION_REPORT.md)。
+2.8.0 的改动目标是提高已有采集结果对科研分析的支持能力，而不是增加采集数量或重做控制台。新增输出与字段说明见 [研究数据升级说明](docs/research/RESEARCH_DATA_UPGRADE.md)，逐项修改与测试结果见 [优化报告](OPTIMIZATION_REPORT.md)。
 
 | 新增输出 | 位置 | 用途 |
 |---|---|---|
@@ -94,6 +102,8 @@
 
 ### 控制台快速启动与计数说明
 
+**先看界面：** 无需配置 Cookie 或采集环境，可直接在项目目录运行 `python -B scripts/control_panel.py --demo --open`。演示模式仅使用内存模拟数据，不启动爬虫、不写入 `_control` 或数据目录；确认界面后再按下方步骤配置真实采集环境。
+
 **前置条件：** Python 3.9 或更高版本；安装 `requirements.txt` 中依赖（采集器需要 `DrissionPage`）；已安装 Edge、FFmpeg 和 FFprobe。控制台本身使用 Python 标准库提供本机网页服务，不依赖网页框架。首次打开后，在“录制设置”中配置数据目录及 Python、Edge、FFmpeg、FFprobe 路径，保存设置并通过“检查环境”后，再按需点击“启动采集”。
 
 Windows 可双击 `scripts/open_control_panel.vbs`（默认调用 `pythonw.exe`），或在项目目录运行：
@@ -103,7 +113,7 @@ python -m pip install -r requirements.txt
 python -B scripts/control_panel.py --open
 ```
 
-页面地址为 `http://127.0.0.1:8765`。Linux/macOS 可使用同一 Python 命令启动控制台；采集环境路径需在页面中配置。没有 Cookie 时，可在启动后的 Edge 窗口登录。
+页面地址为 `http://127.0.0.1:8765`。Linux/macOS 可使用同一 Python 命令启动控制台；采集环境路径需在页面中配置。没有 Cookie 时，可在启动后的 Edge 窗口登录。`--demo` 与真实模式共用同一端口和 `/api/*` 契约；演示模式可随时停止并重新启动模拟任务。
 
 | 页面指标 | 含义 |
 |---|---|
@@ -516,11 +526,23 @@ git push origin feature/your-feature-name
 
 ### Key Features
 
-**Local collection panel.** See run status, verified recording progress, and five Edge instances in one view. Select a channel to jump to its controls. Manage URL lists, recording settings, environment checks, event timelines, and logs through the loopback web interface. [Control panel guide](docs/control-panel.md) · [Research data guide](docs/RESEARCH_DATA_UPGRADE.md)
+**Local collection panel.** See run status, verified recording progress, and five Edge instances in one view. Select a channel to jump to its controls. Manage URL lists, recording settings, environment checks, event timelines, and logs through the loopback web interface. [Control panel guide](docs/control-panel.md) · [Research data guide](docs/research/RESEARCH_DATA_UPGRADE.md)
 
-![Taobao Live Scraper v2.8.2 dashboard with verified progress and five Edge instances](docs/images/dashboard-v2.8.2-overview.png)
+Preview the full dashboard with in-memory demo data (no cookies, crawlers, or writes to `_control`/study directories):
 
-The screenshots use sample data. [Instances and recent attempts](docs/images/dashboard-v2.8.2-instances.png) · [Timeline and logs](docs/images/dashboard-v2.8.2-logs.png) · [Mobile layout](docs/images/dashboard-v2.8.2-mobile.png)
+```bash
+python -B scripts/control_panel.py --demo --open
+```
+
+**Light theme**
+
+![Taobao Live Scraper control panel — light theme](docs/images/dashboard-redesign-light.png)
+
+**Dark theme**
+
+![Taobao Live Scraper control panel — dark theme](docs/images/dashboard-redesign-dark.png)
+
+The screenshots use `--demo` sample data. [Instance log and detection drawer](docs/images/dashboard-redesign-drawer.png) · [Mobile light](docs/images/dashboard-redesign-mobile-light.png) · [Mobile dark](docs/images/dashboard-redesign-mobile-dark.png)
 
 ✅ **Multi-Instance Parallel Recording** - 5 independent browser instances with FIFO cooldown scheduling for resumed rooms  
 ✅ **Smart Digital Human Detection** - Tri-state `isDigitalAnchorLive` tracking (`true` / `false` / `missing`) + title keyword rules  
@@ -540,7 +562,7 @@ The screenshots use sample data. [Instances and recent attempts](docs/images/das
 
 ### Control Panel Quick Start and Metrics
 
-**Prerequisites:** Python 3.9+, dependencies from `requirements.txt` (the crawler requires `DrissionPage`), Microsoft Edge, FFmpeg, and FFprobe. The panel web server uses Python's standard library and needs no web framework. On first launch, configure the data directory and Python, Edge, FFmpeg, and FFprobe paths in Recording Settings; save and pass Environment Check before explicitly starting collection.
+**Prerequisites:** Python 3.9+, dependencies from `requirements.txt` (the crawler requires `DrissionPage`), Microsoft Edge, FFmpeg, and FFprobe. The panel web server uses Python's standard library and needs no web framework. To preview the UI without a crawler environment, run `python -B scripts/control_panel.py --demo --open`: demo mode keeps everything in memory, never spawns crawlers, and does not write to `_control` or study directories. On first real launch, configure the data directory and Python, Edge, FFmpeg, and FFprobe paths in Recording Settings; save and pass Environment Check before explicitly starting collection.
 
 On Windows, double-click `scripts/open_control_panel.vbs` (it uses `pythonw.exe` by default), or run from the repository directory:
 
